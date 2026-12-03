@@ -101,8 +101,15 @@ function separar(malla) {
     }
     lista.push({ v: vv, f: ff, volumen: Math.abs(vol) });
   }
-  // Una cara suelta sin volumen (un resto del modelado) no es una pieza que imprimir.
-  return lista.filter((c) => c.volumen > 0.01).sort((a, b) => b.volumen - a.volumen);
+  // Una lámina sin grosor (un resto del modelado, como la flor dentro de «Tecla Hash.stl»)
+  // no es una pieza que imprimir: se mide el grosor, porque el «volumen» de una superficie
+  // abierta no da cero.
+  const grosor = (c) => {
+    let min = Infinity, max = -Infinity;
+    for (let i = 2; i < c.v.length; i += 3) { min = Math.min(min, c.v[i]); max = Math.max(max, c.v[i]); }
+    return max - min;
+  };
+  return lista.filter((c) => grosor(c) > 0.1).sort((a, b) => b.volumen - a.volumen);
 }
 
 // Una pieza lista para colocar: sus cuerpos movidos al origen (esquina mínima en 0,0,0).
