@@ -7,7 +7,7 @@
  *   · la impresora sólo tiene 3 bahías: ninguna plataforma lleva más de 3 colores.
  *     Si la orden trae más, se reparte en varias plataformas;
  *   · las piezas salen de la carpeta stl/ (ver README): «Base Corrugada.stl»,
- *     «Base Lisa.stl», «basedebase.stl» (una por cada base) y Letras/…keycap-char-X.stl. La tecla es UN archivo con dos
+ *     «Base Lisa.stl», «basedebase.stl» (una por cada base) y Letras/…keycap-char-X.stl (y «Tecla Hash.stl» para el #). La tecla es UN archivo con dos
  *     cuerpos (la tecla y la letra encima), así que cada uno puede ir de su color;
  *   · lo que no tiene STL (Ñ, acentos, emojis) no se imprime y se avisa.
  *
@@ -101,7 +101,8 @@ function separar(malla) {
     }
     lista.push({ v: vv, f: ff, volumen: Math.abs(vol) });
   }
-  return lista.sort((a, b) => b.volumen - a.volumen);
+  // Una cara suelta sin volumen (un resto del modelado) no es una pieza que imprimir.
+  return lista.filter((c) => c.volumen > 0.01).sort((a, b) => b.volumen - a.volumen);
 }
 
 // Una pieza lista para colocar: sus cuerpos movidos al origen (esquina mínima en 0,0,0).
@@ -137,6 +138,8 @@ export function catalogo(carpeta) {
     for (const nombre of readdirSync(letras)) {
       const m = /keycap-char-(.+)\.stl$/i.exec(nombre);
       if (m) cat.teclas[m[1].toUpperCase()] = join(letras, nombre);
+      // La tecla del signo # tiene nombre propio: «Tecla Hash.stl».
+      else if (/hash\.stl$/i.test(nombre)) cat.teclas["#"] = join(letras, nombre);
     }
   }
   return cat;
