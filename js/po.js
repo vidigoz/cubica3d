@@ -78,7 +78,10 @@
     return {
       label: d.label == null ? '' : String(d.label),
       nombre: d.nombre == null ? '' : String(d.nombre),
-      hex: d.hex == null ? '' : String(d.hex)
+      hex: d.hex == null ? '' : String(d.hex),
+      // La parte de arriba de una base de clicker, de otro color (o null).
+      orilla: d.orilla && d.orilla.nombre
+        ? { nombre: String(d.orilla.nombre), hex: String(d.orilla.hex || '') } : null
     };
   }
 
@@ -232,12 +235,14 @@
       // --- Clicker: una pieza de cada tipo por cada letra del nombre ---
       if (tipo === TIPO_CLICER && detallesDeClicer(detalles)) {
         piezasDeClicer(detalles).forEach(function (letra) {
-          var b = grupo(indice.bases, grupos.bases, colorClave(letra.base), function () {
+          var claveOrilla = letra.base.orilla ? '+' + colorClave(letra.base.orilla) : '';
+          var b = grupo(indice.bases, grupos.bases, colorClave(letra.base) + claveOrilla, function () {
             return {
               cantidad: 0,
               nombre: sinParentesis(letra.base.nombre),
               acabado: entreParentesis(letra.base.nombre),
               hex: letra.base.hex,
+              orilla: letra.base.orilla,
               formas: [],
               titulos: []
             };
@@ -257,6 +262,10 @@
 
           sumarMaterial(indice.materiales, grupos.materiales, TIPO_CLICER, PIEZA_BASE,
             [letra.base], cantidad);
+          if (letra.base.orilla) {
+            sumarMaterial(indice.materiales, grupos.materiales, TIPO_CLICER, 'Orilla',
+              [letra.base.orilla], cantidad);
+          }
           sumarMaterial(indice.materiales, grupos.materiales, TIPO_CLICER, PIEZA_TECLA,
             [letra.tecla], cantidad);
           sumarMaterial(indice.materiales, grupos.materiales, TIPO_CLICER, PIEZA_LETRA,
@@ -460,6 +469,7 @@
           simbolo: !LETRA_SUELTA.test(caracter.toUpperCase()),
           base: { nombre: base.color, hex: l.base.hex },
           acabado: base.acabado,
+          orilla: l.base.orilla,
           tecla: { nombre: Utils.normalize(l.tecla.nombre), hex: l.tecla.hex },
           letra: { nombre: Utils.normalize(l.letra.nombre), hex: l.letra.hex }
         };

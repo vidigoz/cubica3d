@@ -18,6 +18,7 @@
   // que es la última fila). Se mantiene mientras se escribe (y mientras cambia la
   // cantidad de letras) y se pierde al salir del formulario. Vacío = todavía sigue
   // a los menús «todas».
+  var clicerOrillas = [];     // color de la orilla de la base ('sin' = sin orilla)
   var clicerBase = [];        // color de la base, uno por letra (y el símbolo)
   var clicerAcabados = [];    // acabado de la base (Corrugado / Liso), uno por letra
   var clicerTeclas = [];      // color de la tecla, uno por letra
@@ -41,11 +42,13 @@
   // Piezas del clicker que se eligen letra por letra: cada una es un menú por
   // letra. El id es el mismo que usa js/clicer.js y el que va en los data-* de
   // cada fila; la lista de lo elegido sale de listaDeClicer().
-  var PIEZAS_CLICER = ['base', 'acabado', 'tecla', 'letra'];
+  var PIEZAS_CLICER = ['base', 'acabado', 'orilla', 'tecla', 'letra'];
+  var SIN_ORILLA = 'sin';
 
   function limpiarPiezasClicer() {
     clicerBase = [];
     clicerAcabados = [];
+    clicerOrillas = [];
     clicerTeclas = [];
     clicerLetras = [];
   }
@@ -53,6 +56,7 @@
   function listaDeClicer(pieza) {
     return pieza === 'base' ? clicerBase
       : pieza === 'acabado' ? clicerAcabados
+      : pieza === 'orilla' ? clicerOrillas
       : pieza === 'tecla' ? clicerTeclas
       : clicerLetras;
   }
@@ -167,7 +171,7 @@
     if (!res.ok || res.simbolo || !window.PO.detallesDeClicer(det) || det.length !== res.letras.length * 3) return null;
     var faltan = [];
     var datos = { sub: 'clicers', nombre: res.nombre,
-      base: [], acabado: [], tecla: [], letra: [], faltan: faltan };
+      base: [], acabado: [], orilla: [], tecla: [], letra: [], faltan: faltan };
     for (var i = 0; i < res.letras.length; i++) {
       var b = det[i * 3];
       if (Utils.normalize(b.label) !== res.letras[i] + ' · Base') return null;
@@ -179,6 +183,7 @@
       var acabado = Clicer.acabados().filter(function (a) { return a.nombre === acabadoNombre; })[0];
       datos.base.push(idDeDetalle({ nombre: colorBase, hex: b.hex }, faltan));
       datos.acabado.push((acabado || Clicer.acabados()[0]).id);
+      datos.orilla.push(b.orilla ? idDeDetalle(b.orilla, faltan) || SIN_ORILLA : SIN_ORILLA);
       datos.tecla.push(idDeDetalle(det[i * 3 + 1], faltan));
       datos.letra.push(idDeDetalle(det[i * 3 + 2], faltan));
     }
@@ -746,6 +751,15 @@
               '</div>' +
             '</div>' +
           '</div>' +
+          '<div class="form__row">' +
+            '<div class="field">' +
+              '<span class="field__label">Base · Orilla de otro color <em class="field__opt">(opcional, los 3 mm de arriba)</em></span>' +
+              '<div class="field__row">' +
+                '<select class="field__input" id="f-clicer-orilla"' + dis + '>' + opcionesOrilla(options) + '</select>' +
+                '<span class="swatch" id="swatch-clicer-orilla"></span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
           '<div class="clicer-vista" id="clicer-vista"></div>' +
           '<div class="field">' +
             '<span class="field__label">Letra por letra <em class="field__opt">(base, tecla y letra de cada una)</em></span>' +
@@ -1020,10 +1034,12 @@
         // en las listas, y pintarTeclas() lo respeta por posición.
         rootEl.querySelector('#f-clicer-nombre').value = previo.nombre;
         [['#f-clicer-base', previo.base], ['#f-clicer-acabado', previo.acabado],
-          ['#f-clicer-tecla-todas', previo.tecla], ['#f-clicer-letra-todas', previo.letra]]
+          ['#f-clicer-tecla-todas', previo.tecla], ['#f-clicer-letra-todas', previo.letra],
+          ['#f-clicer-orilla', previo.orilla]]
           .forEach(function (par) { if (par[1][0]) rootEl.querySelector(par[0]).value = par[1][0]; });
         clicerBase = previo.base.slice();
         clicerAcabados = previo.acabado.slice();
+        clicerOrillas = previo.orilla.slice();
         clicerTeclas = previo.tecla.slice();
         clicerLetras = previo.letra.slice();
         avisarColoresFaltantes(previo);
@@ -1275,7 +1291,7 @@
 
       // Los cuatro menús «todas» valen para el nombre entero: al cambiar uno se
       // olvida lo elegido letra por letra y todas las letras vuelven a seguirlo.
-      ['#f-clicer-base', '#f-clicer-acabado', '#f-clicer-tecla-todas', '#f-clicer-letra-todas']
+      ['#f-clicer-base', '#f-clicer-acabado', '#f-clicer-orilla', '#f-clicer-tecla-todas', '#f-clicer-letra-todas']
         .forEach(function (selector) {
           var sel = container.querySelector(selector);
           if (!sel) return;
@@ -1771,11 +1787,17 @@
 
   // Lo que dicen los cuatro menús «todas»: el punto de partida de cada letra y
   // lo que toma una letra nueva. Con eso el nombre entero queda igual de una vez.
+  // Los colores de la orilla, con «Sin orilla» al principio.
+  function opcionesOrilla(options) {
+    return '<option value="' + SIN_ORILLA + '">Sin orilla</option>' + options;
+  }
+
   function todasLasPiezas(config) {
     var primero = (config.colores[0] || {}).id || '';
     return {
       base: valorDe('#f-clicer-base') || primero,
       acabado: valorDe('#f-clicer-acabado') || (Clicer.ACABADOS[0] || {}).id || '',
+      orilla: valorDe('#f-clicer-orilla') || SIN_ORILLA,
       tecla: valorDe('#f-clicer-tecla-todas') || primero,
       letra: valorDe('#f-clicer-letra-todas') || primero
     };
@@ -1833,6 +1855,7 @@
     var cuantas = res.letras.length;
     clicerBase = Clicer.alinear(cuantas, clicerBase, todas.base);
     clicerAcabados = Clicer.alinear(cuantas, clicerAcabados, todas.acabado);
+    clicerOrillas = Clicer.alinear(cuantas, clicerOrillas, todas.orilla);
     clicerTeclas = Clicer.alinear(cuantas, clicerTeclas, todas.tecla);
     clicerLetras = Clicer.alinear(cuantas, clicerLetras, todas.letra);
 
@@ -1848,6 +1871,7 @@
           '<span class="tecla__letra">' + Utils.escapeHtml(letra) + '</span>' +
           piezaTemplate('base', 'Base', i, letra, options, dis, true) +
           piezaTemplate('acabado', 'Acabado', i, letra, opcionesAcabado, dis, false) +
+          piezaTemplate('orilla', 'Orilla', i, letra, opcionesOrilla(options), dis, true) +
           piezaTemplate('tecla', 'Tecla', i, letra, options, dis, true) +
           piezaTemplate('letra', 'Letra', i, letra, options, dis, true) +
         '</div>';
@@ -1878,6 +1902,7 @@
     pintarSwatch(rootEl.querySelector('#swatch-clicer-base'), hexDe(colores, valorDe('#f-clicer-base')));
     pintarSwatch(rootEl.querySelector('#swatch-clicer-tecla'), hexDe(colores, valorDe('#f-clicer-tecla-todas')));
     pintarSwatch(rootEl.querySelector('#swatch-clicer-letra'), hexDe(colores, valorDe('#f-clicer-letra-todas')));
+    pintarSwatch(rootEl.querySelector('#swatch-clicer-orilla'), hexDe(colores, valorDe('#f-clicer-orilla')));
 
     var cont = rootEl.querySelector('#clicer-teclas');
     if (!cont) return;
@@ -1908,7 +1933,7 @@
       var selA = lista && lista.querySelector('[data-pieza="acabado"][data-letra="' + i + '"]');
       var acabado = (selA && selA.value) || listaDeClicer('acabado')[i] || '';
       return { caracter: caracter, base: elegido('base', i), tecla: elegido('tecla', i), letra: elegido('letra', i),
-        corrugado: /corrug/i.test(acabado) };
+        orilla: elegido('orilla', i), corrugado: /corrug/i.test(acabado) };
     }));
   }
 
@@ -1963,7 +1988,7 @@
     // Lo que quedó en cada menú: el de la fila de la letra o, si no se tocó, el
     // de «todas». Los acabados vienen por id ('corrugado' / 'liso') y las filas
     // de los colores por id de color.
-    var eleccion = { base: [], acabado: [], tecla: [], letra: [] };
+    var eleccion = { base: [], acabado: [], orilla: [], tecla: [], letra: [] };
     res.letras.forEach(function (_, i) {
       PIEZAS_CLICER.forEach(function (pieza) {
         var sel = rootEl.querySelector('[data-pieza="' + pieza + '"][data-letra="' + i + '"]');
@@ -1991,7 +2016,8 @@
       tipo: 'Clicker de Nombre',
       titulo: res.nombre,
       detalles: Clicer.detallesDe(Clicer.piezasDe(res.letras, {
-        base: base, acabado: acabado, tecla: tecla, letra: letra
+        base: base, acabado: acabado, tecla: tecla, letra: letra,
+        orilla: eleccion.orilla.map(function (id) { return findColor(config.colores, id) || null; })
       })),
       precio: precio.total
     };

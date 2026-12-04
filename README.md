@@ -158,6 +158,12 @@ Fuente y Tamaño; en la PO cuenta como «otros» con sus dos colores; en **Estad
 
 ### Producto "Clicker de Nombre"
 
+- **Orilla de otro color** (opcional, sin costo): los 3 mm de arriba de la base. Se elige para todas las
+  letras o letra por letra; sale en la vista, la cotización, la tarjeta, la PO y el ensamble. **No** va en el
+  `.3mf`: la base sale de un solo color y la orilla se pone a mano al imprimir. Va guardada dentro del
+  detalle de la base (`orilla`).
+
+
 Cada **letra** del nombre —y cada **emoji**, que es una más— lleva **tres piezas**: la
 **base** (color + acabado **Corrugado** o **Liso**), la **tecla** y la **letra** impresa. Las tres se
 eligen de los colores en stock y se pueden poner **iguales para todo el nombre** o **letra por letra**.

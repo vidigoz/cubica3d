@@ -355,7 +355,10 @@
       var copia = {};
       Object.keys(it).forEach(function (k) { if (k !== 'imagen') copia[k] = it[k]; });
       copia.detalles = (it.detalles || []).map(function (d) {
-        return { label: d.label, nombre: d.nombre, hex: d.hex };
+        // Todo el detalle menos su imagen (así viaja la orilla de una base de clicker).
+        var limpio = {};
+        Object.keys(d).forEach(function (k) { if (k !== 'imagen') limpio[k] = d[k]; });
+        return limpio;
       });
       return copia;
     });

@@ -2202,3 +2202,4 @@ section.colapsable.colapsable--cerrada .estat-mes-sel { display: none; }
 .kanban__buscar-input:focus { outline: 2px solid var(--primary); outline-offset: 1px; border-color: var(--primary); }
 .kanban__buscar-cuenta { color: var(--muted); font-size: .85rem; font-weight: 600; white-space: nowrap; }
 .kanban--buscando .tarjeta { cursor: default; }
+.hoja__orilla { font-weight: 700; }

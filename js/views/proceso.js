@@ -384,7 +384,8 @@
     var bases = po.bases.map(function (g) {
       return loteTemplate(g.cantidad,
         colorTexto('', g.nombre, g.hex) +
-          (g.acabado ? '<span class="po-acabado">' + Utils.escapeHtml(g.acabado) + '</span>' : ''),
+          (g.acabado ? '<span class="po-acabado">' + Utils.escapeHtml(g.acabado) + '</span>' : '') +
+          (g.orilla ? colorTexto('Orilla', g.orilla.nombre, g.orilla.hex) : ''),
         formasTexto(g.formas));
     });
     var teclas = po.teclas.map(function (g) {
@@ -875,7 +876,8 @@
       '<tr>' +
         '<td class="ensamble__letra">' + Utils.escapeHtml(l.caracter) +
           (l.simbolo ? ' <span class="ensamble__simbolo">s\u00edmbolo</span>' : '') + '</td>' +
-        '<td data-campo="Color de base">' + colorTexto('', l.base.nombre, l.base.hex) + '</td>' +
+        '<td data-campo="Color de base">' + colorTexto('', l.base.nombre, l.base.hex) +
+          (l.orilla ? '<br>' + colorTexto('Orilla', l.orilla.nombre, l.orilla.hex) : '') + '</td>' +
         '<td data-campo="Estilo de base">' + (l.acabado
           ? Utils.escapeHtml(l.acabado)
           : '<span class="ensamble__vacio">\u2014</span>') + '</td>' +

@@ -74,6 +74,7 @@
       };
       var imagen = imagenValida(d.imagen);
       if (imagen) limpio.imagen = imagen;
+      if (d.orilla && d.orilla.nombre) limpio.orilla = { nombre: String(d.orilla.nombre), hex: String(d.orilla.hex || '') };
       return limpio;
     });
   }

@@ -108,11 +108,13 @@
     if (!Array.isArray(lista)) return [];
     return lista.map(function (d) {
       d = d || {};
-      return {
+      var limpio = {
         label: d.label == null ? '' : String(d.label),
         nombre: d.nombre == null ? '' : String(d.nombre),
         hex: d.hex == null ? '' : String(d.hex)
       };
+      if (d.orilla && d.orilla.nombre) limpio.orilla = { nombre: String(d.orilla.nombre), hex: String(d.orilla.hex || '') };
+      return limpio;
     });
   }
 

@@ -189,7 +189,8 @@
         base: (e.base || [])[i] || null,
         acabado: (e.acabado || [])[i] || '',
         tecla: (e.tecla || [])[i] || null,
-        letra: (e.letra || [])[i] || null
+        letra: (e.letra || [])[i] || null,
+        orilla: (e.orilla || [])[i] || null     // opcional: la parte de arriba de la base
       };
     });
   }
@@ -215,6 +216,11 @@
         nombre: nombreConAcabado(pieza.base, pieza.acabado),
         hex: pieza.base ? pieza.base.hex : ''
       });
+      // La orilla (los 3 mm de arriba de la base, de otro color) viaja DENTRO del detalle
+      // de la base: así el clicker sigue siendo de a tres piezas por letra.
+      if (pieza.orilla) {
+        lista[lista.length - 1].orilla = { nombre: pieza.orilla.nombre, hex: pieza.orilla.hex };
+      }
       lista.push({
         label: caracter + ' · Tecla',
         nombre: pieza.tecla ? pieza.tecla.nombre : '',
@@ -232,7 +238,8 @@
   // La imagen del clicker tal como va a quedar: una tecla por letra, con su base, su tecla
   // y su letra cada una de su color; si la base es corrugada, con sus olanes alrededor.
   // Sirve para la cotización (formulario y hoja).
-  //   piezas: [{ caracter, base: { hex }, tecla: { hex }, letra: { hex }, corrugado: bool }]
+  //   piezas: [{ caracter, base: { hex }, tecla: { hex }, letra: { hex }, corrugado: bool,
+  //             orilla: { hex } | null }]
   // Cada tecla es un SVG (sale igual en pantalla y al imprimir); su tamaño sale del
   // font-size de .ck-fila en css/styles.css.
   var OLANES = 36;   // cuántos olanes lleva una base corrugada
@@ -277,14 +284,22 @@
       var caracter = String(p.caracter || '');
       var chica = Array.from(caracter).length > 2;
       var base = color(p.base, '#cccccc');
-      return '<svg class="ck" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
-        (p.corrugado
-          ? '<g fill="' + base + '" stroke="rgba(0,0,0,.28)" stroke-width="1">' + olanes.map(function (o) {
-              return '<circle cx="' + o[0].toFixed(1) + '" cy="' + o[1].toFixed(1) + '" r="3.6"/>';
-            }).join('') + '</g>'
-          : '') +
-        '<rect x="9" y="9" width="82" height="82" rx="16" fill="' + base + '" stroke="rgba(0,0,0,.28)" stroke-width="1"/>' +
-        (p.corrugado ? '<rect x="12" y="12" width="76" height="76" rx="13" fill="' + base + '"/>' : '') +
+      // El cuerpo de la base: un cuadrado (con olanes si es corrugada) de un color, corrido
+      // `dy` hacia abajo cuando se dibuja como el canto que asoma bajo la orilla.
+      var cuerpo = function (relleno, dy) {
+        return '<g transform="translate(0 ' + dy + ')">' +
+          (p.corrugado
+            ? '<g fill="' + relleno + '" stroke="rgba(0,0,0,.28)" stroke-width="1">' + olanes.map(function (o) {
+                return '<circle cx="' + o[0].toFixed(1) + '" cy="' + o[1].toFixed(1) + '" r="3.6"/>';
+              }).join('') + '</g>'
+            : '') +
+          '<rect x="9" y="9" width="82" height="82" rx="16" fill="' + relleno + '" stroke="rgba(0,0,0,.28)" stroke-width="1"/>' +
+          (p.corrugado ? '<rect x="12" y="12" width="76" height="76" rx="13" fill="' + relleno + '"/>' : '') +
+        '</g>';
+      };
+      var orilla = p.orilla && p.orilla.hex ? esc(p.orilla.hex) : '';
+      return '<svg class="ck" viewBox="0 0 100 ' + (orilla ? 112 : 100) + '" xmlns="http://www.w3.org/2000/svg">' +
+        (orilla ? cuerpo(base, 11) + cuerpo(orilla, 0) : cuerpo(base, 0)) +
         '<rect x="22" y="22" width="56" height="56" rx="11" fill="' + color(p.tecla, '#eeeeee') + '" stroke="rgba(0,0,0,.25)" stroke-width="1"/>' +
         '<text x="50" y="51" text-anchor="middle" dominant-baseline="central" ' +
           'font-family="Arial Rounded MT Bold, Nunito, Segoe UI, Arial, sans-serif" font-weight="900" ' +

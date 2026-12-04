@@ -144,7 +144,13 @@ function lineaDe(p, config, indice) {
         const acabado = acabadoDe(o.acabado || p.acabado);
         const tecla = buscarColor(colores, o.color_tecla || p.color_tecla, "color_tecla");
         const letra = buscarColor(colores, o.color_letra || p.color_letra, "color_letra");
-        detalles.push({ label: c + " · Base", nombre: base.nombre + " (" + acabado + ")", hex: base.hex });
+        const orillaPedida = o.color_orilla !== undefined ? o.color_orilla : p.color_orilla;
+        // «sin» en una letra la deja sin orilla aunque las demás la lleven.
+        const orilla = ["", "sin", "sin orilla", "ninguna"].includes(sinAcentos(orillaPedida)) ? null : buscarColor(colores, orillaPedida, "color_orilla");
+        detalles.push({
+          label: c + " · Base", nombre: base.nombre + " (" + acabado + ")", hex: base.hex,
+          ...(orilla ? { orilla: { nombre: orilla.nombre, hex: orilla.hex } } : {})
+        });
         detalles.push({ label: c + " · Tecla", nombre: tecla.nombre, hex: tecla.hex });
         detalles.push({ label: c + " · Letra", nombre: letra.nombre, hex: letra.hex });
       });
@@ -262,7 +268,7 @@ function tarjetaCompleta(t) {
     lineas: (t.items || []).map((i, n) => ({
       tipo: i.tipo, titulo: i.titulo, cantidad: i.cantidad, precio: i.precio,
       impreso: (t.itemsListos || []).includes(n),
-      detalles: (i.detalles || []).map((d) => ({ pieza: d.label, color: d.nombre, hex: d.hex || undefined }))
+      detalles: (i.detalles || []).map((d) => ({ pieza: d.label, color: d.nombre, hex: d.hex || undefined, orilla: d.orilla ? d.orilla.nombre : undefined }))
     })),
     archivos: (t.archivos || []).map((a) => ({ nombre: a.nombre, tipo: a.tipo, tamano: a.tamano }))
   };
@@ -389,9 +395,10 @@ const HERRAMIENTAS = [
               cantidad: { type: "integer", minimum: 1 },
               nombre: { type: "string", description: "clicker: una palabra sin espacios (letras, números, signos, emojis). llavero_nombre: nombre. marco: el nombre que lleva." },
               apellido: { type: "string", description: "llavero_nombre (opcional)." },
+              color_orilla: { type: "string", description: "clicker (opcional, sin costo): color de los 3 mm de arriba de la base. En letras[], «sin» la quita de esa letra." },
               color_base: ESQUEMA_COLOR, acabado: { type: "string", enum: ["corrugado", "liso"], description: "clicker: acabado de la base." },
               color_tecla: ESQUEMA_COLOR, color_letra: ESQUEMA_COLOR,
-              letras: { type: "array", description: "clicker: cambios por letra, en orden: [{color_base, acabado, color_tecla, color_letra}].", items: { type: "object" } },
+              letras: { type: "array", description: "clicker: cambios por letra, en orden: [{color_base, acabado, color_orilla, color_tecla, color_letra}].", items: { type: "object" } },
               color_nombre: ESQUEMA_COLOR,
               nombre_logo: { type: "string", description: "llavero_logo: cómo se llama el logo." },
               detalles: { type: "string", description: "llavero_logo: colores y detalles del logo." },
@@ -461,7 +468,7 @@ export function crearMcp(app, llaves) {
           marco: config.precios.marco
         },
         productos: {
-          clicker: "nombre (una palabra), color_base, acabado (corrugado|liso), color_tecla, color_letra; opcional letras[] por letra. Precio por letra.",
+          clicker: "nombre (una palabra), color_base, acabado (corrugado|liso), color_tecla, color_letra; opcional color_orilla (3 mm de arriba de la base, sin costo) y letras[] por letra. Precio por letra.",
           llavero_nombre: "nombre, apellido opcional, color_base, color_nombre.",
           llavero_logo: "nombre_logo, detalles opcional (la imagen se adjunta después en el tablero).",
           charm: "texto, medida 30|55, color_base, color_tapa, charms[] opcional; opcional piezas[] por pieza.",

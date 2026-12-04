@@ -231,11 +231,17 @@ function itemsValidos(lista) {
       titulo: recortar(it.titulo, LIMITE.titulo),
       precio: Math.max(0, redondear(numero(it.precio, 0))),
       cantidad: Math.max(1, Math.floor(numero(it.cantidad, 1))),
-      detalles: (Array.isArray(it.detalles) ? it.detalles : []).map((d) => ({
-        label: recortar((d || {}).label, 60),
-        nombre: recortar((d || {}).nombre, 120),
-        hex: recortar((d || {}).hex, 20)
-      }))
+      detalles: (Array.isArray(it.detalles) ? it.detalles : []).map((d) => {
+        const limpio = {
+          label: recortar((d || {}).label, 60),
+          nombre: recortar((d || {}).nombre, 120),
+          hex: recortar((d || {}).hex, 20)
+        };
+        // La orilla de otro color de una base de clicker (opcional).
+        const o = (d || {}).orilla;
+        if (o && recortar(o.nombre, 80)) limpio.orilla = { nombre: recortar(o.nombre, 80), hex: recortar(o.hex, 20) };
+        return limpio;
+      })
     }));
 }
 
@@ -1030,7 +1036,7 @@ export function crearApp(opciones) {
       .filter((it) => it.tipo !== TIPO_MANUAL)
       .map((it) => [it.tipo, it.titulo, it.cantidad,
         // Se arma clave por clave: el jsonb de la base no guarda el orden de las claves.
-        (it.detalles || []).map((d) => [d.label, d.nombre, d.hex])]));
+        (it.detalles || []).map((d) => [d.label, d.nombre, d.hex, d.orilla ? d.orilla.nombre + d.orilla.hex : ""])]));
   }
 
   async function editarCotizacion(request, contexto) {

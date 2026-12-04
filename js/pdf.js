@@ -103,14 +103,20 @@
     }
     var teclas = letras.map(function (l) {
       return { caracter: l.caracter, base: l.base, tecla: l.tecla, letra: l.letra,
+        orilla: l.base.orilla,
         corrugado: /corrug/i.test(window.PO.colorYAcabado(l.base.nombre).acabado) };
     });
     return '<div class="hoja__ck">' + window.Clicer.vistaHtml(teclas) + '</div>' +
       '<table class="hoja__letras">' +
       '<thead><tr><th>Letra</th><th>Base</th><th>Tecla</th><th>Letra</th></tr></thead>' +
       '<tbody>' + letras.map(function (l) {
+        var base = celda(l.base);
+        if (l.base.orilla) {
+          base = base.replace('</td>', '<br><span class="hoja__color hoja__orilla">Orilla ' +
+            Utils.marcaDetalle(l.base.orilla, 'hoja__dot') + Utils.escapeHtml(l.base.orilla.nombre) + '</span></td>');
+        }
         return '<tr><td class="hoja__letra">' + Utils.escapeHtml(l.caracter) + '</td>' +
-          celda(l.base) + celda(l.tecla) + celda(l.letra) + '</tr>';
+          base + celda(l.tecla) + celda(l.letra) + '</tr>';
       }).join('') + '</tbody></table>';
   }
 
@@ -450,6 +456,7 @@
           '<td>' +
             poColorTemplate({ label: '', nombre: g.nombre, hex: g.hex }) +
             (g.acabado ? '<span class="po-acabado">' + Utils.escapeHtml(g.acabado) + '</span>' : '') +
+            (g.orilla ? '<br><b>Orilla:</b> ' + poColorTemplate({ label: '', nombre: g.orilla.nombre, hex: g.orilla.hex }) : '') +
           '</td>' +
           '<td class="po-formas">' + poFormasTemplate(g.formas) + '</td>' +
         '</tr>';
