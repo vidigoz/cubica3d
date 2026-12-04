@@ -852,16 +852,56 @@ export function crearApp(opciones) {
     if (!cuerpo) return fallo("Cuerpo JSON inválido", 400, contexto.cabeceras);
     if (!Array.isArray(cuerpo.colores)) return fallo("Falta la lista de colores.", 400, contexto.cabeceras);
 
+    // `base` es la fecha de la configuración sobre la que se hizo el cambio: si en medio
+    // cambió (otro equipo, o un agente que dio de alta un color), no se pisa con la vieja.
+    const base = texto(cuerpo.base);
+    if (base) {
+      const actual = await leerConfig();
+      if (actual.configActualizada && actual.configActualizada !== base) {
+        return fallo("La configuración cambió desde otro lado. Ya se actualizó: repite tu cambio.", 409, contexto.cabeceras);
+      }
+    }
+
     const colores = coloresValidos(cuerpo.colores);
     const precios = preciosValidos(cuerpo.precios);
-    await query(
+    const { rows: guardada } = await query(
       "insert into configuracion (id, colores, precios, actualizada, actualizada_por)" +
       " values ('default', $1::jsonb, $2::jsonb, now(), $3)" +
       " on conflict (id) do update set colores = $1::jsonb, precios = $2::jsonb," +
-      " actualizada = now(), actualizada_por = $3",
+      " actualizada = now(), actualizada_por = $3 returning actualizada",
       [JSON.stringify(colores), JSON.stringify(precios), contexto.usuario.nombre]
     );
-    return ok({ config: { colores: colores, precios: precios }, configUsuario: contexto.usuario.nombre }, contexto.cabeceras);
+    return ok({
+      config: { colores: colores, precios: precios },
+      configUsuario: contexto.usuario.nombre,
+      configActualizada: guardada && guardada[0] ? new Date(guardada[0].actualizada).toISOString() : undefined
+    }, contexto.cabeceras);
+  }
+
+  async function verConfig(request, contexto) {
+    return ok(await leerConfig(), contexto.cabeceras);
+  }
+
+  // Suma UN color al stock sin tocar lo demás (lo usa el MCP). Se agrega en la propia
+  // base (`colores || nuevo`), así no pisa lo que otro esté guardando.
+  async function agregarColor(color, usuario) {
+    const nuevo = coloresValidos([color]);
+    if (!nuevo.length) throw new Error("Color inválido.");
+    const { configActualizada } = await leerConfig();
+    if (!configActualizada) {
+      await query(
+        "insert into configuracion (id, colores, precios, actualizada, actualizada_por)" +
+        " values ('default', $1::jsonb, $2::jsonb, now(), $3)",
+        [JSON.stringify(nuevo), JSON.stringify(preciosValidos(null)), usuario]
+      );
+    } else {
+      await query(
+        "update configuracion set colores = colores || $1::jsonb, actualizada = now()," +
+        " actualizada_por = $2 where id = 'default'",
+        [JSON.stringify(nuevo), usuario]
+      );
+    }
+    return nuevo[0];
   }
 
   // La cotización nueva entra ARRIBA de «Cotización» (el `min - PASO` de la CTE): es la
@@ -1391,6 +1431,7 @@ export function crearApp(opciones) {
     { metodo: "POST",   patron: /^\/api\/gastos$/,                                          fn: crearGasto },
     { metodo: "PATCH",  patron: /^\/api\/gastos\/([0-9a-fA-F-]{36})$/,                      fn: editarGasto },
     { metodo: "DELETE", patron: /^\/api\/gastos\/([0-9a-fA-F-]{36})$/,                      fn: borrarGasto },
+    { metodo: "GET",    patron: /^\/api\/config$/,                                           fn: verConfig },
     { metodo: "PUT",    patron: /^\/api\/config$/,                                           fn: guardarConfig },
     { metodo: "POST",   patron: /^\/api\/cotizaciones$/,                                     fn: crearCotizacion },
     { metodo: "PUT",    patron: /^\/api\/cotizaciones\/([0-9a-fA-F-]{36})$/,                 fn: editarCotizacion },
@@ -1444,6 +1485,7 @@ export function crearApp(opciones) {
   // es el nombre que queda como «creada por» en la tarjeta.
   const interno = {
     columnas: COLUMNAS.slice(),
+    agregarColor: agregarColor,
     leerConfig: async () => (await leerConfig()).config,
     leerTablero: async () => (await leerTablero()).cotizaciones,
     leerTarjeta: leerTarjeta,

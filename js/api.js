@@ -207,11 +207,18 @@
 
   /* ----------------------------- Escritura ----------------------------- */
 
-  function guardarConfig(config) {
+  // `base` es la fecha de la configuración que se tenía: si en el servidor ya cambió,
+  // rechaza el guardado en vez de pisarla.
+  function guardarConfig(config, base) {
     return pedir('PUT', '/config', {
       colores: config.colores,
-      precios: config.precios
+      precios: config.precios,
+      base: base || undefined
     });
+  }
+
+  function leerConfig() {
+    return pedir('GET', '/config');
   }
 
   function crearCotizacion(datos) {
@@ -327,6 +334,7 @@
     tablero: tablero,
     folio: folio,
     guardarConfig: guardarConfig,
+    leerConfig: leerConfig,
     crearCotizacion: crearCotizacion,
     editarCotizacion: editarCotizacion,
     moverCotizacion: moverCotizacion,

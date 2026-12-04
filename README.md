@@ -81,10 +81,10 @@ Para que agentes de IA consulten el tablero y creen cotizaciones: `https://<siti
 `netlify/functions/mcp.mjs`; en local también responde en `http://localhost:8787/mcp`.
 
 - **Llaves** (variables de entorno; en local en `api/.env`, en Netlify en *Environment variables*):
-  `MCP_LLAVE_LECTURA` (consultar) y `MCP_LLAVE_ESCRITURA` (consultar + crear cotizaciones). El agente la manda
+  `MCP_LLAVE_LECTURA` (consultar) y `MCP_LLAVE_ESCRITURA` (consultar + crear cotizaciones y agregar colores). El agente la manda
   como `Authorization: Bearer <llave>`; si el cliente sólo acepta una URL, `…/mcp?llave=<llave>`.
 - **Herramientas**: `catalogo`, `listar_tarjetas`, `leer_tarjeta`, `estadisticas` y (con la de escritura)
-  `crear_cotizacion`. Los productos se describen por nombre y colores del stock; el precio lo calcula el
+  `crear_cotizacion` y `agregar_color` (nombre + `rgb` o `hex`; sólo agrega, no cambia ni borra). Los productos se describen por nombre y colores del stock; el precio lo calcula el
   cotizador (menos la cotización manual). Lo que crea un agente entra a «Cotización» con la nota
   «🤖 Creada por un agente (MCP)»; `referencia` evita duplicados.
 - Prueba: `cd api && node __mcp.pglite.test.js`.

@@ -115,6 +115,15 @@
     viewEl.setAttribute('data-ruta', hash.route);
     viewFor(hash.route).render(viewEl, hash.sub);
     refreshCartChip();
+
+    // Donde se usan los colores y precios, se vuelve a preguntar por ellos: pudo darlos
+    // de alta otro equipo o un agente. Sólo se repinta si de verdad cambiaron.
+    if ((hash.route === 'productos' || hash.route === 'configuracion') && window.Store.refrescar) {
+      var entrada = location.hash;
+      window.Store.refrescar().then(function (cambio) {
+        if (cambio && location.hash === entrada) render();
+      });
+    }
   }
 
   // navigate('productos') | navigate('productos/llaveros') | navigate('proceso') ...

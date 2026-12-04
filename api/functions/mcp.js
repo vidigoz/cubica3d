@@ -8,7 +8,7 @@
  *
  * Llaves (variables de entorno, nunca en el código):
  *   MCP_LLAVE_LECTURA    — sólo consulta: catalogo, listar_tarjetas, leer_tarjeta, estadisticas.
- *   MCP_LLAVE_ESCRITURA  — lo anterior + crear_cotizacion.
+ *   MCP_LLAVE_ESCRITURA  — lo anterior + crear_cotizacion y agregar_color.
  * El agente la manda en la cabecera `Authorization: Bearer <llave>` (o `X-Api-Key`). Para
  * los clientes que sólo aceptan una URL también vale `/mcp?llave=<llave>`, aunque así la
  * llave puede quedar en registros: mejor la cabecera cuando se pueda.
@@ -50,6 +50,22 @@ const fallar = (mensaje) => { throw new ErrorDeHerramienta(mensaje); };
 function mismaLlave(dada, esperada) {
   if (!dada || !esperada) return false;
   return timingSafeEqual(huella(dada), huella(esperada));
+}
+
+// El código de un color como «#RRGGBB», a partir de hex ("#B482DC") o de RGB
+// ("180,130,220", "rgb(180, 130, 220)" o [180,130,220]).
+function hexDeColor(args) {
+  const hex = texto(args.hex).trim();
+  if (hex) {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(hex);
+    if (!m) fallar("«hex» tiene que ser como #B482DC.");
+    return "#" + m[1].toUpperCase();
+  }
+  const rgb = Array.isArray(args.rgb) ? args.rgb.join(",") : texto(args.rgb).trim();
+  if (!rgb) fallar("Pasa el código del color en «rgb» (180,130,220) o en «hex» (#B482DC).");
+  const m = /^(?:rgb\s*\()?\s*(\d{1,3})\s*[,; ]\s*(\d{1,3})\s*[,; ]\s*(\d{1,3})\s*\)?$/i.exec(rgb);
+  if (!m || m.slice(1).some((v) => Number(v) > 255)) fallar("«rgb» son tres números de 0 a 255, por ejemplo 180,130,220.");
+  return "#" + m.slice(1).map((v) => Number(v).toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
 /* --------------------------- Productos -> líneas --------------------------- */
@@ -342,6 +358,18 @@ const HERRAMIENTAS = [
     }
   },
   {
+    name: "agregar_color", alcance: "escritura",
+    description: "Da de alta un color nuevo en el stock (Configuración) para usarlo en cotizaciones. Sólo agrega: no cambia ni borra colores. Hazlo únicamente cuando el usuario lo pida con nombre y código.",
+    inputSchema: {
+      type: "object", additionalProperties: false, required: ["nombre"],
+      properties: {
+        nombre: { type: "string", description: "Nombre del color, p. ej. Lila." },
+        rgb: { type: "string", description: "Tres números 0-255: «180,130,220»." },
+        hex: { type: "string", description: "Alternativa a rgb: «#B482DC»." }
+      }
+    }
+  },
+  {
     name: "crear_cotizacion", alcance: "escritura",
     description: "Crea una cotización y la pone en la columna «Cotización» del tablero. Los precios los calcula el cotizador (salvo el tipo manual). Los colores van por nombre, del stock (ver catalogo).",
     inputSchema: {
@@ -419,7 +447,7 @@ export function crearMcp(app, llaves) {
   async function ejecutar(nombre, args, alcance) {
     const h = HERRAMIENTAS.find((x) => x.name === nombre);
     if (!h) fallar("Herramienta desconocida: " + nombre);
-    if (h.alcance === "escritura" && alcance !== "escritura") fallar("Esta llave es de sólo lectura: no puede crear cotizaciones.");
+    if (h.alcance === "escritura" && alcance !== "escritura") fallar("Esta llave es de sólo lectura: no puede crear cotizaciones ni agregar colores.");
     args = args || {};
 
     if (nombre === "catalogo") {
@@ -442,6 +470,25 @@ export function crearMcp(app, llaves) {
         },
         fuentes_marco: FUENTES_MARCO,
         columnas: interno.columnas.map((id) => ({ id, nombre: NOMBRES_COLUMNA[id] || id }))
+      };
+    }
+
+    if (nombre === "agregar_color") {
+      const nuevoNombre = limpio(args.nombre);
+      if (!nuevoNombre) fallar("Falta el «nombre» del color.");
+      if (nuevoNombre.length > 40) fallar("El nombre del color no puede pasar de 40 caracteres.");
+      // El paréntesis es el que separa el acabado de la base («Negro (Corrugado)»).
+      if (/[()·]/.test(nuevoNombre)) fallar("El nombre del color no puede llevar paréntesis ni «·».");
+      const hex = hexDeColor(args);
+      const colores = (await interno.leerConfig()).colores || [];
+      const mismoNombre = colores.find((c) => sinAcentos(c.nombre) === sinAcentos(nuevoNombre));
+      if (mismoNombre) fallar("Ya existe el color «" + mismoNombre.nombre + "» (" + mismoNombre.hex + "). No se agregó.");
+      const mismoCodigo = colores.find((c) => texto(c.hex).toUpperCase() === hex);
+      const color = await interno.agregarColor({ nombre: nuevoNombre, hex }, "Agente (MCP)");
+      return {
+        agregado: true, nombre: color.nombre, hex: color.hex,
+        aviso: mismoCodigo ? "Ojo: ese mismo código ya lo tiene «" + mismoCodigo.nombre + "»." : undefined,
+        total_colores: colores.length + 1
       };
     }
 

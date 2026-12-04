@@ -94,11 +94,20 @@
 
   // Manda la config y adopta la que devuelve el servidor (él vuelve a sanear).
   // Los guardados van en fila para que dos cambios seguidos no se pisen.
+  // `version` es la fecha de la configuración en el servidor sobre la que se trabaja;
+  // `intento` descarta los guardados en fila que se armaron antes de un rechazo.
+  var version = '';
+  var intento = 0;
+
   function guardar() {
     var enviado = clone(config);
+    var mio = intento;
     cola = cola.then(function () {
-      return window.Api.guardarConfig(enviado);
+      if (mio !== intento) return null;
+      return window.Api.guardarConfig(enviado, version);
     }).then(function (datos) {
+      if (mio !== intento) return null;
+      if (datos && datos.configActualizada) version = datos.configActualizada;
       var aceptada = sanitize((datos && datos.config) || enviado);
       confirmada = aceptada;
       if (JSON.stringify(aceptada) !== JSON.stringify(config)) {
@@ -107,18 +116,41 @@
       }
       return aceptada;
     }, function (error) {
-      // No se guardó: se vuelve a lo confirmado y se avisa, sin romper la app.
+      // No se guardó: se vuelve a lo confirmado, se trae lo que haya en el servidor y se
+      // avisa, sin romper la app.
+      intento++;
       config = clone(confirmada);
       notify();
       window.App.toast('No se guardó el cambio: ' + error.message, 'error');
-      return null;
+      return leer().then(function () { return null; });
     });
     return cola;
+  }
+
+  // Adopta la configuración del servidor si es distinta (otro equipo o un agente la
+  // cambió). Devuelve una promesa con true cuando cambió algo.
+  function leer() {
+    return window.Api.leerConfig().then(function (datos) {
+      if (!datos || !datos.configActualizada || datos.configActualizada === version) return false;
+      version = datos.configActualizada;
+      var nueva = sanitize(datos.config);
+      var cambio = JSON.stringify(nueva) !== JSON.stringify(config);
+      config = nueva;
+      confirmada = clone(nueva);
+      if (cambio) notify();
+      return cambio;
+    }, function () { return false; });
+  }
+
+  // Lo mismo, pero esperando a que termine lo que se esté guardando.
+  function refrescar() {
+    return cola.then(leer);
   }
 
   // Carga la config que vino del bootstrap. Si la base todavía no tiene ninguna
   // (instalación nueva, sin fila), se siembran los valores por defecto.
   function init(datos, actualizada) {
+    version = actualizada || '';
     config = sanitize(datos);
     if (!actualizada && !config.colores.length &&
         !config.precios.nombre && !config.precios.nombreApellido) {
@@ -223,6 +255,7 @@
   window.Store = {
     init: init,
     pendiente: pendiente,
+    refrescar: refrescar,
     getConfig: getConfig,
     findColor: findColor,
     addColor: addColor,
