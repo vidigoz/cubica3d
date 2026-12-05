@@ -916,8 +916,103 @@
     return Promise.all(tareas);
   }
 
+  /* ----------------------- Cortes de página -----------------------
+     La hoja se dibuja como una imagen larga; para partirla en hojas A4 se miden antes
+     sus bloques, y los cortes caen ENTRE bloques, nunca por la mitad de una fila. */
+
+  // Posiciones (en píxeles CSS, desde arriba de la hoja) de lo que no se parte:
+  //   enteros: cabecera, cada producto completo, totales, notas y pie;
+  //   finos:   las líneas de adentro de un producto, para cuando uno no cabe en una hoja;
+  //   tabla:   el encabezado de la tabla principal (se repite en las hojas siguientes).
+  function medirCortes(hoja) {
+    var base = hoja.getBoundingClientRect().top;
+    function caja(el) {
+      var r = el.getBoundingClientRect();
+      return { arriba: r.top - base, abajo: r.bottom - base };
+    }
+    function todos(selector, raiz) { return Array.prototype.slice.call((raiz || hoja).querySelectorAll(selector)); }
+    var enteros = [], finos = [], tabla = null;
+
+    var principal = hoja.querySelector('.hoja__tabla');
+    var filas = principal ? todos(':scope > tbody > tr', principal) : [];
+    todos(':scope > *').forEach(function (el) {
+      if (el !== principal && !el.contains(principal)) enteros.push(caja(el));
+    });
+    // lo que no es la tabla principal pero la acompaña en la misma sección
+    todos('.hoja__sec-title, .po-totales, .hoja__totales, .hoja__notas, .hoja__pie').forEach(function (el) {
+      enteros.push(caja(el));
+    });
+    todos('table.hoja__tabla').forEach(function (t) {
+      var cab = t.querySelector(':scope > thead');
+      var cuerpo = todos(':scope > tbody > tr', t);
+      var c = cab ? caja(cab) : null;
+      cuerpo.forEach(function (tr, i) {
+        var f = caja(tr);
+        if (i === 0 && c) f.arriba = c.arriba;       // el encabezado no se queda solo
+        enteros.push(f);
+      });
+    });
+    if (principal && principal.querySelector(':scope > thead')) {
+      tabla = caja(principal.querySelector(':scope > thead'));
+      tabla.fin = caja(principal).abajo;
+    }
+
+    filas.forEach(function (tr) {
+      todos('.hoja__detalle-nombre, .hoja__ck, .hoja__imagen, .hoja__letras tr, .hoja__color, img', tr)
+        .forEach(function (el) { finos.push(caja(el)); });
+    });
+    enteros.forEach(function (b) { finos.push(b.abajo - b.arriba < 120 ? b : { arriba: b.arriba, abajo: b.arriba }); });
+
+    // hasta dónde llega de verdad el contenido (la hoja puede traer blanco de más)
+    var fin = 0;
+    enteros.forEach(function (b) { fin = Math.max(fin, b.abajo); });
+    var estilo = window.getComputedStyle(hoja);
+    var margen = parseFloat(estilo.paddingTop) || 40;
+    return { enteros: enteros, finos: finos, tabla: tabla, fin: fin || hoja.offsetHeight, margen: margen };
+  }
+
+  // Dónde empieza y termina cada hoja: [{ desde, hasta, cabecera }] en píxeles CSS.
+  // altoPagina es lo que mide una hoja A4 a ese ancho.
+  function planearPaginas(cortes, altoPagina) {
+    var margen = Math.min(cortes.margen, altoPagina * 0.08);
+    var paginas = [];
+    var desde = 0;
+    var tope = cortes.fin + Math.min(margen, 24);
+    function libre(y, bloques) {
+      return !bloques.some(function (b) { return y > b.arriba + 0.5 && y < b.abajo - 0.5; });
+    }
+    function mejor(bloques, hasta) {
+      var elegido = 0;
+      bloques.forEach(function (b) {
+        [b.arriba, b.abajo].forEach(function (y) {
+          if (y > desde + 40 && y <= hasta && y > elegido && libre(y, bloques)) elegido = y;
+        });
+      });
+      return elegido;
+    }
+    while (desde < cortes.fin - 1 && paginas.length < 60) {
+      var repite = paginas.length && cortes.tabla &&
+        desde > cortes.tabla.abajo - 1 && desde < cortes.tabla.fin - 1;
+      var arriba = paginas.length ? margen + (repite ? cortes.tabla.abajo - cortes.tabla.arriba : 0) : 0;
+      var cabe = altoPagina - arriba - margen;           // el margen de abajo (y el número de hoja)
+      var hasta;
+      if (tope - desde <= altoPagina - arriba) {
+        hasta = cortes.fin;                              // lo que queda entra en esta hoja
+      } else {
+        var limite = desde + cabe;
+        hasta = mejor(cortes.enteros, limite);
+        // Si respetar el bloque entero deja media hoja en blanco, se parte por sus líneas.
+        if (!hasta || limite - hasta > cabe * 0.4) hasta = Math.max(hasta, mejor(cortes.finos, limite));
+        if (!hasta) hasta = limite;
+      }
+      paginas.push({ desde: desde, hasta: hasta, arriba: arriba, cabecera: !!repite });
+      desde = hasta;
+    }
+    return paginas.length ? paginas : [{ desde: 0, hasta: cortes.fin, arriba: 0, cabecera: false }];
+  }
+
   // Dibuja la hoja de la cotización en un canvas. Devuelve una promesa con
-  // { canvas, ancho, alto } (ancho y alto en píxeles CSS, sin la escala).
+  // { canvas, ancho, alto, cortes } (ancho y alto en píxeles CSS, sin la escala).
   function hojaACanvas(html) {
     var caja = document.createElement('div');
     caja.setAttribute('aria-hidden', 'true');
@@ -934,6 +1029,7 @@
     hoja.style.margin = '0';
     var ancho = Math.ceil(hoja.offsetWidth);
     var alto = Math.ceil(hoja.offsetHeight);
+    var cortes = medirCortes(hoja);
 
     var copia = hoja.cloneNode(true);
     // El SVG no hereda la tipografía del <body>: se le pasa la que usa la página.
@@ -960,7 +1056,7 @@
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(imagen, 0, 0, canvas.width, canvas.height);
-          resolver({ canvas: canvas, ancho: ancho, alto: alto });
+          resolver({ canvas: canvas, ancho: ancho, alto: alto, cortes: cortes });
         };
         imagen.onerror = function () { rechazar(new Error('No se pudo dibujar la cotización.')); };
         imagen.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -1044,29 +1140,45 @@
     return new Blob(partes, { type: 'application/pdf' });
   }
 
-  // Parte el canvas en hojas A4 (la proporción A4 sobre su ancho) y las pasa a JPEG.
-  function canvasAPaginas(canvas) {
+  // Arma las hojas A4 (la proporción A4 sobre su ancho) con los cortes planeados y las
+  // pasa a JPEG. En las hojas siguientes repite el encabezado de la tabla y, si hay más
+  // de una, numera cada hoja.
+  function canvasAPaginas(canvas, cortes) {
+    var E = ESCALA_DESCARGA;
     var altoPagina = Math.round(canvas.width * A4_ALTO_PT / A4_ANCHO_PT);
-    var cuantas = Math.max(1, Math.ceil((canvas.height - 2) / altoPagina));   // 2 px de tolerancia
-    var tareas = [];
-    for (var i = 0; i < cuantas; i++) {
-      (function (indice) {
-        var trozo = document.createElement('canvas');
-        trozo.width = canvas.width;
-        trozo.height = altoPagina;
-        var ctx = trozo.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, trozo.width, trozo.height);
-        ctx.drawImage(canvas, 0, indice * altoPagina, canvas.width, altoPagina,
-          0, 0, canvas.width, altoPagina);
-        tareas.push(canvasABlob(trozo, 'image/jpeg', 0.92).then(function (blob) {
-          return blob.arrayBuffer();
-        }).then(function (buffer) {
-          return { jpeg: new Uint8Array(buffer), ancho: trozo.width, alto: trozo.height };
-        }));
-      })(i);
-    }
-    return Promise.all(tareas);
+    var plan = planearPaginas(cortes, altoPagina / E);
+    return Promise.all(plan.map(function (hoja, indice) {
+      var trozo = document.createElement('canvas');
+      trozo.width = canvas.width;
+      trozo.height = altoPagina;
+      var ctx = trozo.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, trozo.width, trozo.height);
+      function pegar(desde, alto, y) {
+        var origen = Math.round(desde * E);
+        var cuanto = Math.min(Math.round(alto * E), canvas.height - origen, altoPagina - Math.round(y * E));
+        if (cuanto > 0) {
+          ctx.drawImage(canvas, 0, origen, canvas.width, cuanto, 0, Math.round(y * E), canvas.width, cuanto);
+        }
+      }
+      if (hoja.cabecera) {
+        var altoCab = cortes.tabla.abajo - cortes.tabla.arriba;
+        pegar(cortes.tabla.arriba, altoCab, hoja.arriba - altoCab);
+      }
+      pegar(hoja.desde, hoja.hasta - hoja.desde, hoja.arriba);
+      if (plan.length > 1) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = (11 * E) + 'px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('Hoja ' + (indice + 1) + ' de ' + plan.length, canvas.width - cortes.margen * E,
+          altoPagina - 14 * E);
+      }
+      return canvasABlob(trozo, 'image/jpeg', 0.92).then(function (blob) {
+        return blob.arrayBuffer();
+      }).then(function (buffer) {
+        return { jpeg: new Uint8Array(buffer), ancho: trozo.width, alto: trozo.height };
+      });
+    }));
   }
 
   // El archivo de la cotización: promesa con { blob, nombre }. formato = 'pdf' | 'png'.
@@ -1085,7 +1197,7 @@
             return { blob: blob, nombre: nombre };
           });
         }
-        return canvasAPaginas(dibujo.canvas).then(function (paginas) {
+        return canvasAPaginas(dibujo.canvas, dibujo.cortes).then(function (paginas) {
           return { blob: armarPDF(paginas), nombre: nombre };
         });
       });

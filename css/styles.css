@@ -959,7 +959,10 @@ label.t-lotes__sec { cursor: pointer; }
 .hoja__tabla td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .hoja__tabla .ta-c { text-align: center; }
 .hoja__tabla .ta-r { text-align: right; white-space: nowrap; }
-.hoja__celda-prod { width: 30%; }
+.hoja__celda-prod { width: 17%; }
+/* Los datos cortos no se parten y no se comen el ancho del detalle. */
+.hoja__tabla > thead th:nth-child(n+4), .hoja__tabla > tbody > tr > td:nth-child(n+4) { width: 1%; white-space: nowrap; }
+.hoja__celda-detalle .hoja__letras .hoja__color { white-space: nowrap; }
 .hoja__detalle-nombre { display: block; margin-bottom: 2px; font-weight: 700; }
 .hoja__color { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; font-size: 8.5pt; color: #475569; }
 .hoja__dot { display: inline-block; width: 9px; height: 9px; border: 1px solid rgba(15, 23, 42, .25); border-radius: 50%; }
@@ -1293,6 +1296,7 @@ label.t-lotes__sec { cursor: pointer; }
   .hoja__notas,
   .hoja__pie { page-break-inside: avoid; }
   .hoja__head { page-break-after: avoid; }
+  .hoja__letras tr, .hoja__ck, .hoja__imagen { page-break-inside: avoid; }
   /* En la orden de producción, cada título va pegado a su tabla. */
   .hoja__sec-title { page-break-after: avoid; }
 }
